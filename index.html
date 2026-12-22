@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Invoice tracker</title>
+<meta name="theme-color" content="#00a86b">
+<meta name="description" content="Invoices and receipts with photos and PDFs, saved to your OneDrive.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#04140d);--ink:light-dark(#0b0b0b,#e8f4ee);--mut:light-dark(#55625b,#9db5a8);--line:light-dark(#dfe6e2,#1a3a2c);--card:light-dark(#f3f7f5,#0b2419);--g:#00a86b;--gk:light-dark(#007a4d,#3fd39a);--pk:light-dark(#ffd6e0,#4d1c2a);--pki:light-dark(#7a1530,#ffd6e0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+h1,h2,h3{font-weight:800;line-height:1.08;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+.wrap{max-width:760px;margin:0 auto;padding:0 16px}.hide{display:none!important}.mut{color:var(--mut)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--g);color:#03140c;padding:calc(env(safe-area-inset-top) + 18px) 0 18px}
+header h1{font-size:clamp(32px,8vw,44px)}
+header .row{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#sync{margin:0;font:600 14px/1.3 inherit;color:inherit;background:#ffffff40;border:0;border-radius:99px;padding:6px 12px;min-height:36px;cursor:pointer}#sync.warn{background:#ffd6e0;color:#7a1530}
+#sum{margin:6px 0 0;font-size:15px;font-weight:600}
+</style>
+<header><div class="wrap"><div class="row"><h1 id="vt">Invoices</h1><button id="sync" type="button" data-go="backup">Loading…</button></div><p id="sum"></p></div></header>
+
+<style>
+main{padding-top:16px}
+.view{display:none}.view.on{display:block}
+label.f{display:block;font-size:14px;font-weight:600;color:var(--mut);margin:14px 0 4px}
+input:not([type=checkbox]):not([type=file]),select,textarea{width:100%;font-size:16px;min-height:48px;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg)}
+textarea{min-height:84px;resize:vertical}
+input:focus,select:focus,textarea:focus{border-color:var(--g);outline:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:10px 18px;border-radius:10px;border:1.5px solid var(--ink);background:var(--bg);font-weight:600;cursor:pointer;text-align:center}
+.btn.pri{background:var(--g);border-color:var(--g);color:#03140c;font-weight:800}
+.btn.dan{border-color:#c62828;color:#c62828}
+a.btn{color:inherit;text-decoration:none}
+.btn.sm{min-height:40px;padding:6px 12px;font-size:14px}
+.btn:disabled{opacity:.5;cursor:default}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 12px}
+.msg{min-height:24px;font-weight:600;margin:12px 0}.msg.err{color:#c62828}.msg.ok{color:var(--gk)}
+.empty{padding:32px 16px;text-align:center;color:var(--mut);background:var(--card);border-radius:14px}
+</style>
+<main class="wrap">
+
+<style>
+.filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-bottom:12px}
+.banner{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--pk);color:var(--pki);padding:12px 14px;border-radius:12px;margin-bottom:12px;font-weight:600}
+.mh{display:flex;justify-content:space-between;gap:12px;font-weight:800;font-size:15px;padding:14px 2px 6px;border-bottom:2px solid var(--ink)}
+.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:12px 2px;cursor:pointer;min-height:64px}
+.item b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .amt{font-weight:800;text-align:right;white-space:nowrap}
+.item .sub{font-size:14px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:1px 8px;border-radius:99px;background:var(--pk);color:var(--pki)}
+.tag.ok{background:var(--card);color:var(--gk)}
+.lpdf{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-2px 0 4px}.lpdf .msg{margin:0;font-size:14px}
+</style>
+<section id="v-list" class="view on" aria-label="Invoices">
+  <div id="welcome" class="box hide"><h2>Where should your invoices be saved?</h2><p class="mut" style="margin:0">Connect OneDrive and every invoice, photo and PDF is saved there by itself. Or start on this phone and connect later.</p><button class="btn pri" type="button" id="w-od">Save to my OneDrive</button><button class="btn" type="button" id="w-local">Keep on this phone for now</button></div>
+  <div id="signin" class="banner hide"><span>Sign in to OneDrive again to keep saving there.</span><button class="btn sm" type="button" id="signin-btn">Sign in</button></div>
+  <div id="banner" class="banner hide"><span id="banner-t"></span><button class="btn sm" type="button" data-go="backup">Back up now</button></div>
+  <div class="filters">
+    <input id="q" type="search" placeholder="Search" aria-label="Search supplier, number or note">
+    <select id="f-proj" aria-label="Project folder"></select>
+    <select id="f-month" aria-label="Month"></select>
+    <select id="f-status" aria-label="Status"><option value="">Paid + unpaid</option><option value="unpaid">Unpaid</option><option value="paid">Paid</option></select>
+  </div>
+  <div class="lpdf"><button class="btn sm" type="button" id="l-pdf">PDF of this list</button><span class="msg" id="l-msg" role="status"></span></div>
+  <div id="list"></div>
+  <p id="empty" class="empty hide"></p>
+</section>
+
+<style>
+.vat{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.chk{display:flex;align-items:center;gap:10px;min-height:48px;margin-top:10px;font-weight:600}
+.chk input{width:24px;height:24px;accent-color:var(--g)}
+.att{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.att label.btn{flex:1 1 140px}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:10px}
+.th{position:relative;aspect-ratio:3/4;border-radius:10px;overflow:hidden;background:var(--card);border:1.5px solid var(--line)}
+.th button.open,.th a{display:flex;width:100%;height:100%;border:0;padding:0;background:none;cursor:pointer;align-items:center;justify-content:center;flex-direction:column;color:var(--ink);text-decoration:none;font-size:13px;text-align:center}
+.th img{width:100%;height:100%;object-fit:cover}
+.th .pdf{font-weight:800;font-size:20px;color:#c62828}
+.th .nm{padding:0 6px;overflow:hidden;text-overflow:ellipsis;max-width:100%;white-space:nowrap}
+.th .x{position:absolute;top:4px;right:4px;width:32px;height:32px;border-radius:50%;border:0;background:#03140ccc;color:#fff;font-size:18px;line-height:1;cursor:pointer}
+.th .crop{position:absolute;right:4px;bottom:4px;min-height:34px;padding:2px 12px;border-radius:8px;border:0;background:#03140ccc;color:#fff;font-size:13px;font-weight:600;cursor:pointer}
+.th .new{position:absolute;left:4px;top:4px;font-size:13px;background:var(--g);color:#03140c;padding:0 6px;border-radius:6px;font-weight:600}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}.acts .pri{flex:1 1 160px}
+.np{display:flex;gap:8px;margin-top:8px}
+.prow{display:flex;gap:8px}.prow select{flex:1}
+</style>
+<section id="v-add" class="view" aria-label="Invoice form">
+<form id="form" novalidate>
+  <div class="two">
+    <div><label class="f" for="f-date">Invoice date *</label><input id="f-date" type="date" required></div>
+    <div><label class="f" for="f-due">Due date</label><input id="f-due" type="date"></div>
+  </div>
+  <label class="f" for="f-supplier">Description / supplier *</label><input id="f-supplier" autocomplete="off" list="dl-sup" required>
+  <datalist id="dl-sup"></datalist>
+  <div class="two">
+    <div><label class="f" for="f-number">Invoice no.</label><input id="f-number" autocomplete="off"></div>
+    <div><label class="f" for="f-category">Category</label><input id="f-category" list="dl-cat" autocomplete="off" placeholder="e.g. Material"></div>
+  </div>
+  <datalist id="dl-cat"></datalist>
+  <label class="f" for="f-project">Project folder *</label>
+  <div class="prow"><select id="f-project" required></select><button class="btn" type="button" id="np-btn" aria-expanded="false">+ New</button></div>
+  <div class="np hide" id="np-row"><input id="f-newproj" placeholder="New project name" aria-label="New project name"><button class="btn pri" type="button" id="np-add">Create</button></div>
+  <div class="two">
+    <div><label class="f" for="f-amount">Total incl. VAT *</label><input id="f-amount" inputmode="decimal" autocomplete="off" placeholder="0.00" required></div>
+    <div><label class="f" for="f-vat">VAT amount</label><input id="f-vat" inputmode="decimal" autocomplete="off" placeholder="0.00"></div>
+  </div>
+  <div class="vat" id="vat-chips"></div>
+  <label class="f" for="f-currency">Currency</label><select id="f-currency"></select>
+  <div class="two">
+    <div><label class="f" for="f-pay">Payment method</label><input id="f-pay" list="dl-pay" autocomplete="off" placeholder="e.g. Company card"></div>
+    <div><label class="f" for="f-acc">Payment account</label><input id="f-acc" list="dl-acc" autocomplete="off" placeholder="e.g. Visa 6991"></div>
+  </div>
+  <div class="two">
+    <div><label class="f" for="f-orig">Original amount</label><input id="f-orig" inputmode="decimal" autocomplete="off" placeholder="e.g. 7,00"></div>
+    <div><label class="f" for="f-origcur">Original currency</label><input id="f-origcur" list="dl-cur" autocomplete="off" maxlength="3" placeholder="e.g. BAM" style="text-transform:uppercase"></div>
+  </div>
+  <datalist id="dl-pay"></datalist><datalist id="dl-acc"></datalist><datalist id="dl-cur"></datalist>
+  <label class="chk"><input id="f-paid" type="checkbox" checked> Paid</label>
+  <label class="f" for="f-note">Note</label><textarea id="f-note"></textarea>
+  <label class="f">Photo or PDF</label>
+  <div class="att">
+    <label class="btn" for="in-cam">Take photo</label><input id="in-cam" class="sr" type="file" accept="image/*" capture="environment">
+    <label class="btn" for="in-file">Choose photo or PDF</label><input id="in-file" class="sr" type="file" accept="image/*,application/pdf,.pdf" multiple>
+  </div>
+  <div class="thumbs" id="thumbs"></div>
+  <p class="msg" id="f-msg" role="status"></p>
+  <div class="acts"><button class="btn pri" id="f-save" type="submit">Save invoice</button><button class="btn" type="button" id="f-cancel">Cancel</button><button class="btn dan hide" type="button" id="f-del">Delete</button></div>
+</form>
+</section>
+
+<style>
+.newp{display:flex;gap:8px;margin-bottom:16px}
+.pc{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:14px;border-radius:14px;background:var(--card);margin-bottom:10px;border-left:6px solid var(--g)}
+.pc h3{font-size:20px;overflow-wrap:anywhere}
+.pc .big{font-size:22px;font-weight:800;text-align:right;white-space:nowrap}
+.pc .ln{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+</style>
+<section id="v-projects" class="view" aria-label="Project folders">
+  <p class="msg" id="p-msg" role="status"></p>
+  <div class="newp"><input id="p-new" placeholder="New project folder" aria-label="New project folder name"><button class="btn pri" type="button" id="p-add">Add</button></div>
+  <div id="plist"></div>
+</section>
+
+<style>
+.ctl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.kpi{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin:16px 0}
+.kpi div{background:var(--card);border-radius:14px;padding:14px}
+.kpi div:first-child{grid-column:1/-1;background:var(--g);color:#03140c}
+.kpi b{display:block;font-size:clamp(30px,9vw,44px);font-weight:800;line-height:1.1;overflow-wrap:anywhere}
+.kpi div+div b{font-size:clamp(18px,5vw,28px);white-space:nowrap}
+.kpi span{font-size:14px;font-weight:600}
+h2{font-size:24px;margin:22px 0 8px}
+.br{display:grid;grid-template-columns:4.6em minmax(0,1fr) auto;gap:4px 10px;align-items:center;width:100%;padding:8px 2px;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;cursor:pointer;min-height:48px}
+.br.sel{background:var(--card)}
+.br .lb{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.br .v{font-weight:800;text-align:right;white-space:nowrap}
+.br .bar{grid-column:2;height:12px;background:var(--card);border-radius:3px;overflow:hidden}
+.br .bar i{display:block;height:100%;background:var(--g)}
+.br .n{grid-column:3;font-size:13px;color:var(--mut);text-align:right}
+.br.run .bar i{background:repeating-linear-gradient(135deg,var(--g) 0 6px,var(--gk) 6px 12px)}
+.br.fut{opacity:.45;cursor:default}
+.pr{grid-template-columns:minmax(0,1fr) auto}.pr .bar{grid-column:1}.pr .n{grid-column:2}
+.chip{display:inline-flex;align-items:center;gap:6px;background:var(--pk);color:var(--pki);border:0;border-radius:99px;padding:6px 12px;font-weight:600;cursor:pointer;min-height:36px}
+.note{font-size:14px;color:var(--mut);margin:6px 0 0}
+</style>
+<section id="v-stats" class="view" aria-label="Statistics">
+  <div class="ctl">
+    <select id="s-year" aria-label="Year"></select>
+    <select id="s-proj" aria-label="Project folder"></select>
+    <select id="s-cur" aria-label="Currency" class="hide"></select>
+  </div>
+  <div class="kpi"><div><span id="k1l">Total</span><b id="k1"></b></div><div><span>VAT</span><b id="k2"></b></div><div><span>Unpaid</span><b id="k3"></b></div></div>
+  <h2>By month</h2>
+  <p class="note">Tap a month to see its project folders. The striped bar is the month still running.</p>
+  <div id="months"></div>
+  <h2 id="ph">By project folder</h2>
+  <div id="pmonth"></div>
+  <div id="projs"></div>
+</section>
+
+<style>
+.box{background:var(--card);border-radius:14px;padding:16px;margin-bottom:14px}
+.box h2{margin-top:0}
+.box ol{padding-left:22px;margin:8px 0}
+.box .btn{width:100%;margin-top:8px}
+.last{font-size:20px;font-weight:800}
+details{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}summary{font-weight:800;min-height:44px;display:flex;align-items:center;cursor:pointer}
+.redir{margin:4px 0 0}.redir code{display:block;padding:10px;border-radius:8px;background:var(--bg);border:1.5px solid var(--line);overflow-wrap:anywhere;font-size:14px}
+#welcome .btn{width:100%;margin-top:10px}
+</style>
+<section id="v-backup" class="view" aria-label="Settings and export">
+  <div class="box" id="storebox">
+    <h2>Storage</h2>
+    <p class="last" id="st-mode"></p>
+    <p class="mut" id="st-detail" style="margin:4px 0 0"></p>
+    <button class="btn pri" type="button" id="od-connect">Connect OneDrive</button>
+    <button class="btn pri hide" type="button" id="od-sync">Sync now</button>
+    <a class="btn hide" id="od-open" href="#" target="_blank" rel="noopener">Open the folder in OneDrive</a>
+    <button class="btn hide" type="button" id="od-stop">Stop saving to OneDrive</button>
+    <p class="msg" id="od-msg" role="status"></p>
+    <details id="setup">
+      <summary>One-time Microsoft setup</summary>
+      <p class="note">Microsoft only lets an app save to OneDrive after you register it once. It takes about 10 minutes, easiest on a computer.</p>
+      <ol>
+        <li>Go to <b>portal.azure.com</b> and sign in with the Microsoft account that owns your OneDrive. If it asks, create a free Azure account. Microsoft asks for a card to check who you are; the free account costs nothing.</li>
+        <li>Search for <b>App registrations</b> and tap <b>New registration</b>.</li>
+        <li>Name: <b>Invoice tracker</b>. Supported account types: <b>Personal Microsoft accounts only</b>.</li>
+        <li>Redirect URI: choose <b>Single-page application (SPA)</b> and paste this address:</li>
+      </ol>
+      <p class="redir"><code id="redir"></code></p>
+      <button class="btn sm" type="button" id="redir-copy">Copy address</button>
+      <ol start="5">
+        <li>Tap <b>Register</b>. Copy the <b>Application (client) ID</b> shown on the next page and paste it here.</li>
+      </ol>
+      <label class="f" for="cid">Application (client) ID</label><input id="cid" autocomplete="off" spellcheck="false" placeholder="1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d">
+      <button class="btn" type="button" id="cid-save">Save ID</button>
+    </details>
+  </div>
+  <div class="box" id="pdfbox">
+    <h2>PDF report</h2>
+    <p class="mut" style="margin:0">A summary page, then one page per expense with its details and the receipt below, like a Doxis export. Save it to OneDrive, share it or keep it on the phone.</p>
+    <label class="f" for="x-proj">Project folder</label><select id="x-proj"></select>
+    <label class="f" for="x-per">Period</label><select id="x-per"></select>
+    <label class="f" for="x-stat">Include</label><select id="x-stat"><option value="">Paid and unpaid</option><option value="unpaid">Unpaid only</option><option value="paid">Paid only</option></select>
+    <label class="chk"><input id="x-sum" type="checkbox" checked> Start with a summary page</label>
+    <button class="btn pri" type="button" id="x-pdf">Create PDF</button>
+    <p class="msg" id="x-msg" role="status"></p>
+  </div>
+  <div class="box">
+    <h2>Backup ZIP</h2>
+    <p class="last" id="last"></p>
+    <p class="mut" style="margin:4px 0 0">One ZIP with every invoice, all photos and PDFs sorted into project and month folders, and a list for Excel. With OneDrive connected you don't need this, but it's a handy extra copy.</p>
+    <button class="btn" type="button" id="b-zip">Make backup ZIP</button>
+    <p class="msg" id="b-msg" role="status"></p>
+  </div>
+  <div class="box">
+    <h2>Excel list</h2>
+    <p class="mut" style="margin:0">All invoices as a CSV file that opens in Excel.</p>
+    <button class="btn" type="button" id="b-csv">Download list (CSV)</button>
+  </div>
+  <div class="box">
+    <h2>Restore</h2>
+    <p class="mut" style="margin:0">Load a backup ZIP from this app or from the Claude version of it. Invoices already here are skipped, so nothing is duplicated.</p>
+    <label class="btn" for="b-restore">Choose backup ZIP</label><input id="b-restore" class="sr" type="file" accept=".zip,application/zip">
+    <p class="msg" id="r-msg" role="status"></p>
+  </div>
+  <div class="box">
+    <h2>Settings</h2>
+    <label class="f" for="st-person">Your name (shown on PDF reports)</label><input id="st-person" autocomplete="name">
+    <label class="f" for="st-cur">Default currency</label><select id="st-cur"></select>
+    <label class="f" for="st-vat">VAT rates for quick buttons (%)</label><input id="st-vat" inputmode="decimal" placeholder="25, 12, 6">
+    <button class="btn" type="button" id="st-save">Save settings</button>
+    <button class="btn pri hide" type="button" id="install">Install the app on this phone</button>
+    <p class="msg" id="st-msg" role="status"></p>
+  </div>
+</section>
+</main>
+
+<style>
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1.5px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav .wrap{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:0 4px}
+nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:64px;border:0;background:none;font-size:13px;font-weight:600;color:var(--mut);cursor:pointer}
+nav button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+nav button.on{color:var(--ink)}nav button.on svg{stroke:var(--gk)}
+nav .add span.c{display:flex;width:48px;height:48px;border-radius:50%;background:var(--g);align-items:center;justify-content:center;margin-top:-18px;box-shadow:0 2px 8px #0003}
+nav .add svg{stroke:#03140c!important;stroke-width:3}
+</style>
+<nav aria-label="Main"><div class="wrap">
+  <button type="button" data-go="list"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Invoices</button>
+  <button type="button" data-go="projects"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Projects</button>
+  <button type="button" data-go="add" class="add" aria-label="Add invoice"><span class="c"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>Add</button>
+  <button type="button" data-go="stats"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Stats</button>
+  <button type="button" data-go="backup"><svg viewBox="0 0 24 24"><path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 10 4 4 0 0 1 18 18zM12 11v6M9.5 13.5 12 11l2.5 2.5"/></svg>Export</button>
+</div></nav>
+
+<style>
+.dlg{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}
+.dlg .in{background:var(--bg);border-radius:16px;padding:20px;max-width:420px;width:100%}
+.dlg .in p{margin:0 0 12px;font-weight:600}
+.dlg .acts{justify-content:flex-end}
+.viewer{position:fixed;inset:0;background:#000e;z-index:11;display:flex;align-items:center;justify-content:center}
+.viewer img{max-width:100%;max-height:100%;object-fit:contain}
+.viewer button{position:absolute;top:calc(env(safe-area-inset-top) + 10px);right:10px;width:48px;height:48px;border-radius:50%;border:0;background:#fff;color:#000;font-size:24px;cursor:pointer}
+</style>
+<div class="dlg hide" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-t"><div class="in"><p id="dlg-t"></p><input id="dlg-in" class="hide" aria-label="Name"><div class="acts"><button class="btn" type="button" id="dlg-no">Cancel</button><button class="btn pri" type="button" id="dlg-ok">OK</button></div></div></div>
+<style>
+.ed{position:fixed;inset:0;z-index:12;background:#0c0f0d;color:#fff;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.ed-top{padding:12px 16px;font-weight:600;font-size:15px;min-height:46px}
+.ed-stage{position:relative;flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none}
+.ed-wrap{position:relative;line-height:0}
+.ed-wrap svg{position:absolute;left:0;top:0;touch-action:none;cursor:grab}
+#ed-out{max-width:calc(100% - 24px);max-height:calc(100% - 24px);background:#fff}
+.loupe{position:absolute;top:10px;width:120px;height:120px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 10px #000a;pointer-events:none;background:#000}
+.ed-bar{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:10px 12px 0}
+.ed .btn{background:transparent;color:#fff;border-color:#fff8}
+.ed .btn[aria-pressed=true]{background:#fff;color:#03140c;border-color:#fff}
+.ed .btn.pri{background:var(--g);border-color:var(--g);color:#03140c}
+.ed-acts{display:flex;gap:8px;padding:12px}.ed-acts .btn{flex:1}
+</style>
+<div class="ed hide" id="ed" role="dialog" aria-modal="true" aria-labelledby="ed-title">
+  <div class="ed-top" id="ed-title" aria-live="polite"></div>
+  <div class="ed-stage" id="ed-stage"><div class="ed-wrap" id="ed-wrap"><canvas id="ed-cv"></canvas><svg id="ed-svg" aria-label="Drag the four corners"></svg></div><canvas id="ed-out" class="hide"></canvas><canvas id="ed-loupe" class="loupe hide" width="240" height="240"></canvas></div>
+  <div class="ed-bar" id="ed-bar1"><button class="btn sm" type="button" id="ed-auto">Find edges</button><button class="btn sm" type="button" id="ed-full">Whole photo</button></div>
+  <div class="ed-bar hide" id="ed-bar2"><button class="btn sm" type="button" id="ed-rl">Rotate left</button><button class="btn sm" type="button" id="ed-rr">Rotate right</button><button class="btn sm" type="button" data-f="orig">Original</button><button class="btn sm" type="button" data-f="enh">Enhanced</button><button class="btn sm" type="button" data-f="bw">Black &amp; white</button></div>
+  <div class="ed-acts"><button class="btn" type="button" id="ed-cancel">Cancel</button><button class="btn hide" type="button" id="ed-back">Back</button><button class="btn pri" type="button" id="ed-next">Next</button><button class="btn pri hide" type="button" id="ed-use">Use photo</button></div>
+</div>
+<div class="dlg hide" id="pick" role="dialog" aria-modal="true" aria-labelledby="pick-t"><div class="in"><p id="pick-t"></p><div id="pick-b" class="pickb"></div></div></div>
+<style>.pickb{display:grid;gap:8px}.pickb .btn{width:100%}</style>
+<div class="viewer hide" id="viewer"><img id="viewer-img" alt="Attachment"><button type="button" id="viewer-x" aria-label="Close">×</button></div>
+
+<script src="config.js"></script>
+<script src="msal-browser.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
